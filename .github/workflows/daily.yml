@@ -1,0 +1,33 @@
+# Runs the pipeline every day at 6:17 AM Eastern (11:17 UTC).
+# The pipeline only queues proposals; nothing is written to the CRM
+# until a reviewer approves it in the review app.
+name: Daily Bellhaven sync
+
+on:
+  schedule:
+    - cron: "17 11 * * *"
+  workflow_dispatch:        # allows a manual run from the Actions tab
+
+jobs:
+  run-pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - run: pip install -r requirements.txt
+
+      # Keep the review database between runs, so decided proposals
+      # are never re-proposed.
+      - uses: actions/cache@v4
+        with:
+          path: proposals.db
+          key: proposals-db-${{ github.run_id }}
+          restore-keys: proposals-db-
+
+      - run: python pipeline.py
+        env:
+          CRM_TOKEN: ${{ secrets.CRM_TOKEN }}
